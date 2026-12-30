@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>سامانه راهنمای انتخاب واحد</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#eef2f6;--card:#fff;--ink:#14213d;--line:#c3cede;--go:#1d4ed8;--warn:#fff0c2;--ok:#d9f2e8}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101826;--card:#1a2436;--ink:#e8edf6;--line:#3a4965;--go:#7ea2ff;--warn:#4a3c10;--ok:#14382e}
+.main,nav button.on{color:var(--bg)!important}th{position:sticky;top:0;background:var(--card);z-index:1;box-shadow:0 1px 0 var(--line)}textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:18px/1.8 "B Nazanin",Tahoma,sans-serif}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px 10px}
+nav{display:flex;flex-wrap:wrap;gap:6px}nav button.on,.main{background:var(--go);color:var(--bg)}
+section{display:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-top:10px}section.on{display:block}
+.wrap{overflow:auto;max-height:70vh}table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:3px}
+td input{border:0;width:100%;min-width:60px;background:none}td:nth-child(2) input{min-width:170px}
+tr.flag{background:var(--warn)}tr.ok{background:var(--ok)}img{max-width:100%;border:1px solid var(--line)}
+label{display:inline-block;margin:4px 0 4px 10px}#msg{white-space:pre-line;background:var(--warn);border-radius:6px;padding:0 8px}
+#msg,#check p{background:var(--note);color:var(--ink);border-inline-start:4px solid var(--go);border-radius:6px;padding:8px 12px}#msg:empty{display:none}
+:root{--note:#fff3d0}:root[data-theme="dark"]{--note:#22304a;--warn:#2b3550}
+#grid td{text-align:center;padding:6px;min-width:105px;cursor:pointer}#grid td.passed{background:#c62828;color:#fff}#grid td.left{background:#1b7f3b;color:#fff}#grid th{position:static;white-space:nowrap}
+.item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
+*{box-sizing:border-box}section{max-width:1200px}
+@media(max-width:700px){body{padding:8px;font-size:17px}h1{font-size:1.4rem}button,input,select{min-height:42px;max-width:100%}
+nav{display:grid;grid-template-columns:1fr 1fr}#keys input{width:100%}
+#tbl,#tbl tbody,#tbl tr,#tbl td{display:block;width:100%}#tbl tr:first-child{display:none}#tbl tr{border:2px solid var(--line);border-radius:8px;margin-bottom:10px;padding:6px}
+#tbl td{border:0;display:flex;gap:8px;align-items:center}#tbl td::before{content:attr(data-l);flex:0 0 75px;font-weight:bold}#tbl td input:not([type=checkbox]){flex:1;min-width:0;border:1px solid var(--line)}#tbl input[type=checkbox]{width:28px}}
+</style>
+</head>
+<body>
+<h1>سامانه راهنمای انتخاب واحد</h1>
+<p><button id="theme"></button> <button id="wipe">پاک کردن چارت و همه‌ی اطلاعات</button></p><nav></nav><p id="msg"></p>
+
+<section data-t="داشبورد"><div id="dash"></div></section>
+
+<section data-t="بارگذاری چارت">
+<h3>روش بدون API (رایگان یا با اشتراک معمولی)</h3>
+<ol><li>متن دستور را کپی کنید:<br><textarea id="prompt" readonly style="width:100%;min-height:150px"></textarea><br><button class="main" id="copy">کپی کل دستور</button></li>
+<li>در ChatGPT، Claude یا DeepSeek فایل چارت را پیوست کنید، دستور را بچسبانید و بفرستید.</li>
+<li>کل پاسخ را اینجا بچسبانید.</li></ol>
+<textarea id="paste" dir="ltr" style="width:100%;min-height:140px"></textarea>
+<p><button class="main" id="import">ساختن چارت از پاسخ</button></p>
+<h3>روش خودکار (فقط با کلید API)</h3>
+<p>فایل‌های مجاز: PDF، عکس، Word (docx)، Excel، CSV، متن و JSON.</p>
+<label>هوش مصنوعی اصلی <select id="ai1"></select></label>
+<label>بازبینی با هوش دوم (توصیه می‌شود) <select id="ai2"></select></label>
+<div id="keys"></div>
+<p><input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.xls,.csv,.txt,.json"> <button class="main" id="run">خواندن چارت</button></p>
+<p>فایل برای سرویسی که انتخاب می‌کنید فرستاده می‌شود و استفاده از API هزینه دارد. کلیدها ذخیره نمی‌شوند.</p>
+</section>
+
+<section data-t="مدیریت و تأیید دروس">
+<p>هر سطر را با چارت اصلی مقایسه و تأیید کنید. سطرهای زرد مشکوک‌اند. تعداد سطرها و درس‌های جاافتاده را هم بررسی کنید. پیش‌نیاز و هم‌نیاز: کد درس‌ها با ویرگول.</p>
+<div class="wrap"><table id="tbl"></table></div>
+<button id="add">افزودن درس</button> <button id="all">تأیید همه‌ی سطرها</button> <button class="main" id="finish">پایان بررسی و ادامه</button><div id="check"></div>
+<div id="pages"></div>
+</section>
+
+<section data-t="وضعیت تحصیلی"><div id="status"></div><p><button class="main" id="confirmStatus">تأیید نهایی وضعیت تحصیلی</button></p></section>
+
+<section data-t="جدول چارت"><p>قرمز: گذرانده‌شده ✓ ، سبز: باقی‌مانده. با زدن روی هر درس وضعیتش عوض می‌شود.</p><div style="overflow-x:auto"><table id="grid"></table></div></section>
+
+<section data-t="برنامه‌ریزی">
+<label>معدل ترم قبل <input id="gpa" type="number" min="0" max="20" step="0.01" style="width:90px"></label>
+<label>واحدهای افتاده‌ی ترم قبل <input id="fail" type="number" min="0" value="0" style="width:70px"></label>
+<label><input id="job" type="checkbox"> شاغل هستم یا وقت مطالعه‌ام کم است</label>
+<label>سقف واحد <input id="max" type="number" value="16" min="1" max="30" style="width:80px"></label>
+<p id="advice"></p><button class="main" id="plan">پیشنهاد بده</button> <button id="clearPlan">خالی کردن انتخاب</button>
+<div id="sum"></div><div id="out"></div>
+<p>درس‌ها را دستی اضافه یا حذف کنید و درس‌های دشوار برای خودتان را «سنگین» علامت بزنید. این پیشنهاد تخمینی است و قبولی را تضمین نمی‌کند؛ سقف واحد و شرایط مشروطی را با آیین‌نامه‌ی دانشگاه تطبیق دهید.</p>
+</section>
+
+<section data-t="پیش‌نیازها"><select id="pick"></select><div id="chain"></div></section>
+
+<section data-t="راهنما"><ol><li>در «بارگذاری چارت» یکی از دو روش را انجام دهید: کپی دستور (بدون API) یا خواندن خودکار با کلید API.</li><li>در «مدیریت و تأیید دروس» همه‌ی سطرها را با چارت اصلی تطبیق دهید.</li><li>درس‌های گذرانده را علامت بزنید و پیشنهاد بگیرید.</li></ol><p>هوش مصنوعی ممکن است اشتباه کند. پیش از ثبت نهایی، برنامه را با آموزش دانشکده یا استاد راهنما تطبیق دهید.</p></section>
+
+<script>
+const AI={claude:{n:'Claude',m:'claude-sonnet-5-6'},openai:{n:'ChatGPT',m:'gpt-6.2-sol'},deepseek:{n:'DeepSeek',m:'deepseek-flash'}};
+const PROMPT='این چارت درسی دانشگاهی است. همه‌ی درس‌ها را بدون جاانداختن استخراج کن. به کادرها، رنگ‌ها، راهنمای رنگ و جهت فلش‌ها دقت کن. فلش معمولاً از پیش‌نیاز به درس بعدی است، ولی راهنمای خود چارت را ملاک بگیر. اگر چند تصویر یا برش هم‌پوشان می‌بینی، درس تکراری نساز. چیزی را حدس نزن: اگر مورد نامطمئنی هست در note بنویس. فقط JSON بده: {"courses":[{"id":"کد","name":"","units":3,"term":1,"category":"","pre":["کد"],"co":["کد"],"note":""}]}. اگر کد ندارد کد یکتا بساز. اگر ترم یا واحد معلوم نیست 0 بگذار.';
+const $=s=>document.querySelector(s);
+const norm=s=>String(s??'').replace(/[۰-۹٠-٩]/g,d=>d.charCodeAt(0)&15).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').replace(/\s+/g,' ').trim();
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let rows=[],done=new Set(),missed=[],sel=new Set();
+const msg=t=>$('#msg').textContent=t;
+
+document.querySelectorAll('section').forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.dataset.t;b.onclick=()=>{document.querySelectorAll('section,nav button').forEach(e=>e.classList.remove('on'));s.classList.add('on');b.classList.add('on');refresh()};$('nav').append(b);if(!i)setTimeout(()=>b.click())});
+for(const[k,v]of Object.entries(AI)){
+ $('#ai1').add(new Option(v.n,k));
+ $('#keys').insertAdjacentHTML('beforeend',`<div><label>کلید ${v.n} <input type="password" id="key-${k}" dir="ltr"></label><label>مدل <input id="model-${k}" value="${v.m}" dir="ltr"></label></div>`);
+}
+$('#ai2').add(new Option('بدون بازبینی',''));for(const[k,v]of Object.entries(AI))$('#ai2').add(new Option(v.n,k));
+
+const dataURL=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+function tiles(src){
+ const out=[],W=src.width,H=src.height;
+ const cut=(x,y,w,h)=>{const c=document.createElement('canvas'),s=Math.min(1,1800/Math.max(w,h));c.width=w*s;c.height=h*s;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(src,x,y,w,h,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',.9))};
+ cut(0,0,W,H);
+ for(const x of[0,.45])for(const y of[0,.45])cut(x*W,y*H,.55*W,.55*H);
+ return out;
+}
+async function readFile(f){
+ const ext=f.name.split('.').pop().toLowerCase();
+ if(ext==='pdf'){
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+  if(pdf.numPages>6)throw Error('PDF بیش از ۶ صفحه است؛ فقط صفحه‌های چارت را جدا کنید.');
+  let images=[];
+  for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i),vp=p.getViewport({scale:3}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await p.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;images.push(...tiles(c))}
+  return{images,text:''};
+ }
+ if(['png','jpg','jpeg','webp'].includes(ext))return{images:tiles(await createImageBitmap(f)),text:''};
+ if(ext==='docx'){const r=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()});
+  if(/<img/.test(r.value))throw Error('این فایل Word تصویر دارد؛ آن را به PDF تبدیل کنید تا چیزی جا نیفتد.');return{images:[],text:r.value}}
+ if(ext.startsWith('xls')){const wb=XLSX.read(await f.arrayBuffer());return{images:[],text:wb.SheetNames.map(n=>XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n')}}
+ if(['csv','txt','json'].includes(ext))return{images:[],text:await f.text()};
+ throw Error('این نوع فایل پشتیبانی نمی‌شود.');
+}
+async function ask(k,doc){
+ const key=$('#key-'+k).value.trim(),model=$('#model-'+k).value.trim();
+ if(!key)throw Error('کلید '+AI[k].n+' وارد نشده است.');
+ const text=FULL+(doc.text?'\n\nمحتوای فایل:\n'+doc.text:'');
+ const cl=k==='claude';
+ const parts=[{type:'text',text},...doc.images.map(u=>cl?{type:'image',source:{type:'base64',media_type:'image/jpeg',data:u.split(',')[1]}}:{type:'image_url',image_url:{url:u}})];
+ const url=cl?'https://api.anthropic.com/v1/messages':k==='openai'?'https://api.openai.com/v1/chat/completions':'https://api.deepseek.com/chat/completions';
+ const headers=cl?{'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}:{authorization:'Bearer '+key};
+ const body={model,messages:[{role:'user',content:parts}]};if(cl)body.max_tokens=16000;
+ const res=await fetch(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
+ const j=await res.json().catch(()=>({}));
+ if(!res.ok)throw Error(AI[k].n+': '+(j.error?.message||res.status));
+ if(j.stop_reason==='max_tokens'||j.choices?.[0]?.finish_reason==='length')throw Error(AI[k].n+': پاسخ ناقص ماند؛ فایل را به بخش‌های کوچک‌تر تقسیم کنید.');
+ const out=cl?j.content.filter(x=>x.type==='text').map(x=>x.text).join(''):j.choices[0].message.content;
+ return toRows(out,AI[k].n);
+}
+function toRows(out,who){
+ const list=JSON.parse(out.slice(out.indexOf('{'),out.lastIndexOf('}')+1).replace(/,\s*([}\]])/g,'$1')).courses;
+ if(!list?.length)throw Error(who+': درسی پیدا نشد.');
+ return list.map(c=>({id:norm(c.id),name:norm(c.name),units:+norm(c.units)||0,term:+norm(c.term)||0,category:c.category||'',pre:[].concat(c.pre||[]).map(norm).join(', '),co:[].concat(c.co||[]).map(norm).join(', '),note:c.note||'',ok:false}));
+}
+const ids=s=>norm(s).split(/[,،]/).map(x=>x.trim()).filter(Boolean);
+function compare(a,b){
+ const sig=(c,l)=>[c.units,c.term,...[c.pre,c.co].map(s=>ids(s).map(i=>l.find(x=>x.id===i)?.name||i).sort().join('+'))].join('|');
+ a.forEach(c=>{const d=b.find(x=>x.name===c.name);if(!d)c.note+=' | هوش دوم این درس را ندید';else if(sig(c,a)!==sig(d,b))c.note+=` | اختلاف؛ نظر دوم: واحد ${d.units}، ترم ${d.term}، پیش‌نیاز/هم‌نیاز ${sig(d,b).split('|').slice(2).join(' / ')||'ندارد'}`});
+ return b.filter(d=>!a.some(c=>c.name===d.name)).map(d=>d.name);
+}
+const FULL=PROMPT+'\n\nمهم: خروجی را فقط و فقط به صورت JSON معتبر بده؛ بدون هیچ توضیح، مقدمه، جدول یا متن دیگری قبل و بعد از آن.';
+$('#prompt').value=FULL;
+$('#copy').onclick=async()=>{const t=$('#prompt');try{await navigator.clipboard.writeText(FULL);msg('کل دستور کپی شد.')}catch(e){t.focus();t.select();msg(document.execCommand('copy')?'کل دستور کپی شد.':'متن انتخاب شده است؛ Ctrl+C را بزنید یا نگه دارید و «کپی» را انتخاب کنید.')}};
+$('#import').onclick=()=>{try{rows=toRows($('#paste').value,'پاسخ');done.clear();sel.clear();missed=[];$('#pages').innerHTML='';msg(rows.length+' درس وارد شد. در «مدیریت و تأیید دروس» با چارت اصلی مقایسه کنید.')}catch(e){msg('پاسخ خوانده نشد. کل پاسخ JSON را کامل کپی کنید.')}refresh()};
+$('#run').onclick=async()=>{
+ const f=$('#file').files[0],a=$('#ai1').value,b=$('#ai2').value,btn=$('#run');
+ if(!f)return msg('ابتدا فایل را انتخاب کنید.');
+ if(a===b)return msg('هوش دوم باید با اولی فرق داشته باشد.');
+ btn.disabled=true;msg('در حال خواندن… ممکن است چند دقیقه طول بکشد.');
+ try{
+  const doc=await readFile(f);
+  const[x,y]=await Promise.all([ask(a,doc),b?ask(b,doc):null]);
+  missed=y?compare(x,y):[];rows=x;done.clear();sel.clear();
+  $('#pages').innerHTML=doc.images.filter((_,i)=>i%5===0).map(u=>`<img src="${u}" alt="صفحه‌ی چارت">`).join('');
+  msg(rows.length+' درس خوانده شد. اکنون در «مدیریت و تأیید دروس» بررسی کنید.'+(missed.length?'\nفقط هوش دوم دیده است: '+missed.join('، '):''));
+ }catch(e){msg('خطا: '+e.message+(e instanceof TypeError?' (اتصال اینترنت یا دسترسی مرورگر به این سرویس را بررسی کنید.)':''))}
+ btn.disabled=false;refresh();
+};
+function problems(){
+ const p=[],map=new Map(rows.map(r=>[r.id,r])),seen={};
+ if(map.size!==rows.length)p.push('کد تکراری وجود دارد.');
+ rows.forEach(r=>{if(!r.id||!r.name||!(r.units>=0))p.push('اطلاعات «'+(r.name||r.id)+'» ناقص است (کد و نام لازم است).');[...ids(r.pre),...ids(r.co)].forEach(i=>{if(!map.has(i))p.push('در «'+r.name+'» کد '+i+' وجود ندارد.')})});
+ const loop=i=>{if(seen[i]===1)return true;if(seen[i]||!map.has(i))return false;seen[i]=1;const x=ids(map.get(i).pre).some(loop);seen[i]=2;return x};
+ if(rows.some(r=>loop(r.id)))p.push('پیش‌نیازها حلقه دارند.');
+ return p;
+}
+const ready=()=>rows.length&&!problems().length&&rows.every(r=>r.ok);
+const F=['id','name','units','term','category','pre','co'];
+function table(){
+ $('#tbl').innerHTML='<tr>'+['کد','نام','واحد','ترم','دسته','پیش‌نیاز','هم‌نیاز','یادداشت','تأیید',''].map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map((r,i)=>`<tr class="${r.ok?'ok':r.note?'flag':''}">${F.map((k,j)=>`<td data-l="${['کد','نام','واحد','ترم','دسته','پیش‌نیاز','هم‌نیاز'][j]}"><input data-i="${i}" data-k="${k}" value="${esc(r[k])}"></td>`).join('')}<td data-l="یادداشت">${esc(r.note)}</td><td data-l="تأیید"><input type="checkbox" data-i="${i}" data-k="ok" ${r.ok?'checked':''}></td><td><button data-del="${i}">حذف</button></td></tr>`).join('');
+}
+$('#tbl').onchange=e=>{const{i,k}=e.target.dataset,r=rows[i];if(k==='ok')r.ok=e.target.checked;else{r[k]=['units','term'].includes(k)?+norm(e.target.value)||0:norm(e.target.value);r.ok=false}refresh()};
+$('#tbl').onclick=e=>{const i=e.target.dataset.del;if(i!=null){done.delete(rows[i].id);rows.splice(i,1);refresh()}};
+$('#add').onclick=()=>{rows.push({id:'',name:'',units:3,term:1,category:'',pre:'',co:'',note:'',ok:false});refresh()};
+function why(){
+ if(!rows.length)return '<p>هنوز چارتی وارد نشده است.</p>';
+ const n=rows.filter(r=>!r.ok).length,p=problems();
+ return '<p>'+[n?n+' سطر هنوز تأیید نشده است.':'',...p.map(esc)].filter(Boolean).join('<br>')+'</p>';
+}
+function save(){try{localStorage.setItem('planner',JSON.stringify({rows,done:[...done],missed,max:$('#max').value,sel:[...sel],gpa:$('#gpa').value,fail:$('#fail').value,job:$('#job').checked}))}catch(e){msg('مرورگر اجازه‌ی ذخیره نداد؛ با بستن صفحه اطلاعات پاک می‌شود.')}}
+function refresh(){
+ const w=$('.wrap'),top=w.scrollTop,left=w.scrollLeft;
+ table();w.scrollTop=top;w.scrollLeft=left;save();
+ $('#check').innerHTML=ready()?'<p>همه‌ی دروس تأیید شده‌اند.</p>':why();
+ const p=problems(),sum=l=>l.reduce((s,r)=>s+r.units,0),n=rows.filter(r=>r.ok).length;
+ $('#dash').innerHTML=rows.length?`<p>تعداد درس: ${rows.length}، تأییدشده: ${n}<br>کل واحدها: ${sum(rows)}، گذرانده: ${sum(rows.filter(r=>done.has(r.id)))}</p><p>${p.map(esc).join('<br>')}</p>`:'<p>هنوز چارتی ندارید. از «بارگذاری چارت» شروع کنید یا در «مدیریت دروس» دستی وارد کنید.</p>';
+ $('#status').innerHTML=ready()?rows.map(r=>`<label><input type="checkbox" value="${esc(r.id)}" ${done.has(r.id)?'checked':''}> ${esc(r.name)}</label>`).join(''):why();
+ const old=$('#pick').value;$('#pick').innerHTML=ready()?rows.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join(''):'';if(old)$('#pick').value=old;
+ chain();grid();renderPlan();
+}
+$('#status').onchange=e=>{e.target.checked?done.add(e.target.value):done.delete(e.target.value);refresh()};
+const after=(id,s=new Set())=>{rows.filter(r=>ids(r.pre).includes(id)).forEach(r=>{if(!s.has(r.id)){s.add(r.id);after(r.id,s)}});return s};
+function chain(){
+ const r=ready()&&rows.find(x=>x.id===$('#pick').value),names=l=>esc([...l].map(i=>rows.find(x=>x.id===i).name).join('، ')||'ندارد');
+ $('#chain').innerHTML=r?`<p>پیش‌نیاز: ${names(ids(r.pre))}<br>هم‌نیاز: ${names(ids(r.co))}<br>درس‌های وابسته: ${names(after(r.id))}</p>`:why();
+}
+$('#pick').onchange=chain;
+const HEAVY=/ریاضی|فیزیک|معادلات|الگوریتم|ساختمان داده|مدار|آمار|کامپایلر|سیستم عامل|سیگنال|دینامیک|استاتیک|مقاومت|ترمو/;
+const heavy=r=>r.heavy??HEAVY.test(norm(r.name));
+function capacity(){
+ const g=$('#gpa').value===''?null:+$('#gpa').value,f=+$('#fail').value||0;
+ let u=16,h=2;
+ if(g!==null){if(g<12){u=14;h=1}else if(g<14){u=15}else if(g<17){u=18}else{u=20;h=3}}
+ if(f>=3){u-=2;h--}
+ if($('#job').checked){u-=2;h--}
+ return{units:Math.max(12,u),heavy:Math.max(1,h),known:g!==null};
+}
+const eligible=()=>rows.filter(r=>!done.has(r.id)&&ids(r.pre).every(i=>done.has(i)));
+function suggest(){
+ const cap=capacity(),max=+$('#max').value||cap.units,list=eligible(),terms=rows.filter(r=>!done.has(r.id)&&r.term>0).map(r=>r.term),now=terms.length?Math.min(...terms):1;
+ const rank=r=>r.term||now+2;
+ list.sort((a,b)=>rank(a)-rank(b)||after(b.id).size-after(a.id).size);
+ sel=new Set();let total=0,hard=0,more=true;
+ while(more){
+  const c=list.find(r=>!sel.has(r.id)&&rank(r)<=now+2&&total+r.units<=max&&(!heavy(r)||hard<cap.heavy)&&ids(r.co).every(i=>done.has(i)||sel.has(i)));
+  more=!!c;if(c){sel.add(c.id);total+=c.units;if(heavy(c))hard++}
+ }
+ refresh();
+}
+function renderPlan(){
+ const cap=capacity();
+ $('#advice').textContent=(cap.known?'پیشنهاد برای توان شما: ':'معدل را وارد کنید تا دقیق‌تر شود. فعلاً: ')+'حدود '+cap.units+' واحد و حداکثر '+cap.heavy+' درس سنگین.';
+ if(!ready()){sel.clear();$('#sum').innerHTML='';$('#out').innerHTML=why();return}
+ const list=eligible(),okIds=new Set(list.map(r=>r.id));
+ sel=new Set([...sel].filter(i=>okIds.has(i)));
+ const pick=list.filter(r=>sel.has(r.id)),total=pick.reduce((a,r)=>a+r.units,0),hard=pick.filter(heavy).length,warn=[];
+ if(total>(+$('#max').value||cap.units))warn.push('از سقف واحد بیشتر شده است.');
+ if(hard>cap.heavy)warn.push('تعداد درس‌های سنگین برای توان شما زیاد است.');
+ pick.forEach(r=>ids(r.co).forEach(i=>{if(!done.has(i)&&!sel.has(i))warn.push('«'+r.name+'» باید همراه «'+rows.find(x=>x.id===i).name+'» گرفته شود.')}));
+ $('#sum').innerHTML=`<h3>انتخاب شما: ${total} واحد، ${hard} درس سنگین</h3>`+(warn.length?`<div id="warn">${warn.map(w=>'<p>⚠️ '+esc(w)+'</p>').join('')}</div>`:'');
+ $('#out').innerHTML=list.map(r=>`<div class="item"><label><input type="checkbox" data-sel="${esc(r.id)}" ${sel.has(r.id)?'checked':''}> ${esc(r.name)} (${r.units} واحد، ${r.term?'ترم '+r.term:'بدون ترم'})</label><label><input type="checkbox" data-heavy="${esc(r.id)}" ${heavy(r)?'checked':''}> سنگین</label></div>`).join('')||'<p>درس قابل اخذی باقی نمانده است.</p>';
+}
+$('#out').onchange=e=>{const d=e.target.dataset;if(d.sel!=null)e.target.checked?sel.add(d.sel):sel.delete(d.sel);else rows.find(r=>r.id===d.heavy).heavy=e.target.checked;refresh()};
+$('#plan').onclick=()=>ready()?suggest():refresh();
+$('#clearPlan').onclick=()=>{sel.clear();refresh()};
+['gpa','fail','job'].forEach(k=>$('#'+k).onchange=()=>{$('#max').value=capacity().units;refresh()});
+function grid(){
+ const terms=[1,2,3,4,5,6,7,8,...new Set(rows.map(r=>r.term).filter(t=>t<1||t>8))];
+ const n=Math.max(1,...terms.map(t=>rows.filter(r=>r.term===t).length));
+ $('#grid').innerHTML=rows.length?terms.map(t=>{const l=rows.filter(r=>r.term===t);return`<tr><th>${t?'ترم '+t:'بدون ترم'}</th>${Array.from({length:n},(_,i)=>{const r=l[i];return r?`<td class="${done.has(r.id)?'passed':'left'}" data-id="${esc(r.id)}">${done.has(r.id)?'✓ ':''}${esc(r.name)}<br>${r.units} واحد</td>`:'<td></td>'}).join('')}</tr>`}).join(''):'<tr><th>هنوز چارتی وارد نشده است.</th></tr>';
+}
+$('#grid').onclick=e=>{const id=e.target.closest('td')?.dataset.id;if(id==null)return;if(!ready())return msg('ابتدا بررسی دروس را در «مدیریت و تأیید دروس» تمام کنید.');done.has(id)?done.delete(id):done.add(id);refresh()};
+$('#confirmStatus').onclick=()=>{if(!ready())return msg('ابتدا همه‌ی دروس را تأیید کنید.');refresh();msg('وضعیت تحصیلی ذخیره شد: '+done.size+' درس گذرانده. حالا معدل خود را وارد کنید و پیشنهاد بگیرید.');[...document.querySelectorAll('nav button')].find(b=>b.textContent==='برنامه‌ریزی').click()};
+$('#all').onclick=()=>{rows.forEach(r=>r.ok=true);refresh()};
+$('#finish').onclick=()=>{refresh();if(!ready())return msg('هنوز کامل نیست؛ دلیل زیر جدول نوشته شده است.');msg('بررسی تمام شد و ذخیره شد. درس‌های گذرانده را علامت بزنید.');[...document.querySelectorAll('nav button')].find(b=>b.textContent==='وضعیت تحصیلی').click()};
+$('#max').onchange=refresh;
+let armed=false;
+$('#wipe').onclick=e=>{if(!armed){armed=true;e.target.textContent='برای پاک شدن قطعی دوباره بزنید';setTimeout(()=>{armed=false;e.target.textContent='پاک کردن چارت و همه‌ی اطلاعات'},4000);return}armed=false;rows=[];done.clear();sel.clear();missed=[];$('#paste').value='';$('#pages').innerHTML='';e.target.textContent='پاک کردن چارت و همه‌ی اطلاعات';refresh();msg('همه‌ی اطلاعات پاک شد.')};
+function theme(t){document.documentElement.dataset.theme=t;$('#theme').textContent=t==='dark'?'حالت روشن':'حالت تیره';try{localStorage.setItem('theme',t)}catch(e){}}
+let t0;try{t0=localStorage.getItem('theme')}catch(e){}
+theme(t0||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'));
+$('#theme').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+try{const d=JSON.parse(localStorage.getItem('planner'));if(d){rows=d.rows||[];done=new Set(d.done);missed=d.missed||[];$('#max').value=d.max||16;sel=new Set(d.sel);$('#gpa').value=d.gpa||'';$('#fail').value=d.fail||0;$('#job').checked=!!d.job}}catch(e){}
+</script>
+</body>
+</html>
